@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cash Dash</title>
+<meta name="claude:search" content="A small top-down driving game. Steer a car around city blocks, collect cash and avoid the police car. Works with arrow keys, WASD or on-screen buttons.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e9eef2;--ink:#17233b;--btn:#ffc533;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#131c30;--ink:#eef2f8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#131c30;--ink:#eef2f8;color-scheme:dark}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;text-align:center}
+main{max-width:600px;margin:auto}
+h1{margin:0 0 4px;font-size:2rem}
+p{margin:6px 0 10px}
+canvas{width:100%;border-radius:8px;display:block;touch-action:none}
+button{font:700 1.1rem system-ui,sans-serif;background:var(--btn);color:#17233b;border:0;border-radius:8px;padding:12px 18px;margin:8px 3px 0;touch-action:none;user-select:none;-webkit-user-select:none}
+button:focus-visible{outline:3px solid var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<h1>Cash Dash</h1>
+<p>Grab the cash and stay away from the police. Use arrow keys, WASD or the buttons.</p>
+<p><strong id="hud" aria-live="polite">Cash 0</strong></p>
+<canvas id="c" width="600" height="440"></canvas>
+<div>
+<button data-k="arrowleft" aria-label="Left">◀</button>
+<button data-k="arrowup" aria-label="Up">▲</button>
+<button data-k="arrowdown" aria-label="Down">▼</button>
+<button data-k="arrowright" aria-label="Right">▶</button>
+<button id="go">Start</button>
+</div>
+</main>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),hud=document.getElementById('hud'),go=document.getElementById('go');
+const blocks=[];
+for(let i=0;i<3;i++)for(let j=0;j<2;j++)blocks.push([60+i*180,60+j*190,120,130]);
+const keys={};
+let car,cop,cash,score=0,best=0,state='ready',last=0;
+const hit=(px,py)=>px<12||py<12||px>588||py>428||blocks.some(([a,b,w,h])=>px>a-11&&px<a+w+11&&py>b-11&&py<b+h+11);
+function drop(){let px,py;do{px=Math.random()*600;py=Math.random()*440}while(hit(px,py)||Math.hypot(px-car.x,py-car.y)<120);cash={x:px,y:py}}
+function reset(){car={x:30,y:30,a:0};cop={x:570,y:410,a:Math.PI};score=0;drop();hud.textContent='Cash 0'}
+function move(o,dx,dy,s){
+  if(dx||dy)o.a=Math.atan2(dy,dx);
+  const l=Math.hypot(dx,dy)||1,nx=o.x+dx/l*s,ny=o.y+dy/l*s;
+  if(!hit(nx,o.y))o.x=nx;
+  if(!hit(o.x,ny))o.y=ny;
+}
+// The police car follows the shortest road route to you
+function chase(s){
+  const G=20,cell=(px,py)=>[Math.floor(px/G),Math.floor(py/G)];
+  const [tx,ty]=cell(car.x,car.y),[sx,sy]=cell(cop.x,cop.y);
+  if(tx===sx&&ty===sy)return move(cop,car.x-cop.x,car.y-cop.y,s);
+  const seen=new Set([tx+','+ty]),q=[[tx,ty]];
+  while(q.length){
+    const [a,b]=q.shift();
+    for(const [u,v] of [[a+1,b],[a-1,b],[a,b+1],[a,b-1]]){
+      if(u===sx&&v===sy)return move(cop,a*G+10-cop.x,b*G+10-cop.y,s);
+      const k=u+','+v;
+      if(!seen.has(k)&&!hit(u*G+10,v*G+10)){seen.add(k);q.push([u,v])}
+    }
+  }
+  move(cop,car.x-cop.x,car.y-cop.y,s);
+}
+function drawCar(o,color){
+  x.save();x.translate(o.x,o.y);x.rotate(o.a);
+  x.fillStyle=color;x.fillRect(-11,-7,22,14);
+  x.fillStyle='#bfe3ff';x.fillRect(2,-5,5,10);
+  x.restore();
+}
+function draw(){
+  x.fillStyle='#4a5266';x.fillRect(0,0,600,440);
+  for(const [a,b,w,h] of blocks){
+    x.fillStyle='#c9d1dc';x.fillRect(a,b,w,h);
+    x.fillStyle='#7d8aa5';x.fillRect(a+10,b+10,w-20,h-20);
+  }
+  x.fillStyle='#4ade80';x.beginPath();x.arc(cash.x,cash.y,9,0,7);x.fill();
+  drawCar(car,'#ffc533');
+  drawCar(cop,Math.floor(Date.now()/250)%2?'#e5484d':'#2f6bff');
+  if(state!=='play'){
+    x.fillStyle='rgba(10,16,30,.75)';x.fillRect(0,0,600,440);
+    x.fillStyle='#fff';x.textAlign='center';x.font='bold 30px system-ui';
+    x.fillText(state==='over'?'Busted! Cash '+score:'Press Start',300,220);
+    if(state==='over'){x.font='18px system-ui';x.fillText('Best this visit: '+best,300,255)}
+  }
+}
+function loop(t){
+  const d=Math.min((t-last)/16.7,3)||1;last=t;
+  if(state==='play'){
+    move(car,(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0),2.8*d);
+    chase(Math.min(1.5+score*.1,2.7)*d);
+    if(Math.hypot(car.x-cash.x,car.y-cash.y)<18){score++;hud.textContent='Cash '+score;drop()}
+    if(Math.hypot(car.x-cop.x,car.y-cop.y)<18){state='over';best=Math.max(best,score);go.textContent='Play again'}
+  }
+  draw();requestAnimationFrame(loop);
+}
+function start(){reset();state='play';go.textContent='Restart';go.blur()}
+go.onclick=start;
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k.startsWith('arrow'))e.preventDefault();keys[k]=true});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+document.querySelectorAll('[data-k]').forEach(b=>{
+  b.onpointerdown=e=>{e.preventDefault();keys[b.dataset.k]=true};
+  b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[b.dataset.k]=false;
+});
+reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
