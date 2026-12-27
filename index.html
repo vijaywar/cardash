@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Car Dash</title>
-<meta name="claude:search" content="Car Dash is a two-player top-down driving game on one screen. In chase mode one car collects points while the other tries to catch it; in race mode both collect points. WASD, arrow keys or on-screen buttons.">
+<meta name="claude:search" content="Car Dash is a one or two player top-down driving game on one screen. In chase mode one car collects points while the other tries to catch it; in race mode both collect points. WASD, arrow keys or on-screen buttons.">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e9eef2;--ink:#17233b;--btn:#ffc533;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#131c30;--ink:#eef2f8;color-scheme:dark}}
@@ -17,18 +17,40 @@ canvas{width:100%;border-radius:8px;display:block;touch-action:none}
 button{font:700 1.1rem system-ui,sans-serif;background:var(--btn);color:#17233b;border:0;border-radius:8px;padding:12px 18px;margin:8px 3px 0;touch-action:none;user-select:none;-webkit-user-select:none}
 select,input{font:1rem system-ui,sans-serif;padding:6px;margin:4px}input{width:4em}nav,footer{margin:10px 0}a{color:inherit;margin:0 8px}[hidden]{display:none!important}#rules{text-align:left;line-height:1.5}
 .pads{display:flex;justify-content:space-between;flex-wrap:wrap}
+.name{width:8em}#list{text-align:left}
+#play{display:flex;flex-wrap:wrap;justify-content:space-between}#play canvas{order:-1}
+.pad button{-webkit-touch-callout:none}.pad b{display:block}
+@media (max-width:600px),(pointer:coarse){
+#play{flex-direction:column;align-items:center}#play canvas{order:0;max-width:600px}
+.pad{display:grid;grid-template:repeat(3,54px)/repeat(3,64px);gap:4px;margin:8px 0}
+.pad button{margin:0;padding:0;font-size:1.4rem}
+.up{grid-area:1/2}.left{grid-area:2/1}.right{grid-area:2/3}.down{grid-area:3/2}
+.pad b{grid-area:2/2;align-self:center;font-size:.8rem;overflow:hidden}
+#pad1 b{transform:rotate(180deg)}}
+#exit{display:none}
+.noscroll,.noscroll body{overflow:hidden;overscroll-behavior:none}
+#play.full{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 4px env(safe-area-inset-bottom,0px);touch-action:none}
+#play.full canvas{order:0;flex:1;min-width:0;min-height:0;width:100%;max-width:none;object-fit:contain}
+.full .pad{display:grid;grid-template:repeat(3,clamp(36px,7vh,54px))/repeat(3,60px);gap:4px;margin:0}
+.full .pad button{margin:0;padding:0;font-size:1.3rem}
+.full .up{grid-area:1/2}.full .left{grid-area:2/1}.full .right{grid-area:2/3}.full .down{grid-area:3/2}
+.full .pad b{grid-area:2/2;align-self:center;font-size:.75rem;overflow:hidden}
+.full #exit{display:block;position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);right:6px;margin:0;padding:8px 14px}
+@media (orientation:landscape){#play.full{flex-direction:row}#play.full canvas{height:100%}}
 button:focus-visible{outline:3px solid var(--ink)}
 </style>
 </head>
 <body>
 <main>
 <h1>Car Dash</h1>
-<nav><a href="#game">Game</a><a href="#rules">How to play</a><a href="#about">About</a><button id="sound" aria-pressed="true">Sound on</button></nav>
+<nav><a href="#game">Game</a><a href="#rules">How to play</a><a href="#history">History</a><a href="#about">About</a><button id="sound" aria-pressed="true">Sound on</button></nav>
 <section id="rules" hidden>
 <h2>Controls</h2>
 <ul><li>Yellow car: W up, A left, S down, D right.</li>
 <li>Blue car: the four arrow keys.</li>
 <li>On a touch screen, hold the arrow buttons under the board. Each car has its own set.</li></ul>
+<h2>Single player</h2>
+<p>You drive Yellow and collect dots while the computer chases you. Reach the points target to win. It speeds up as you score.</p>
 <h2>Chase mode</h2>
 <p>Pick which car is the chaser. The other car collects green dots and wins by reaching the points target. The chaser wins by touching it first. The chaser is a little faster and can’t collect dots, so use the corners to escape.</p>
 <h2>Points race</h2>
@@ -39,18 +61,24 @@ button:focus-visible{outline:3px solid var(--ink)}
 <li>Changing a setting or leaving the game page ends the current round.</li></ul>
 </section>
 <section id="game">
-<p>Yellow drives with WASD. Blue drives with the arrow keys.</p>
-<div><label>Mode <select id="mode"><option value="chase">Chase</option><option value="race">Points race</option></select></label>
+<p>Yellow drives with WASD, Blue with the arrow keys. On a phone, use the buttons.</p>
+<div><label>Mode <select id="mode"><option value="solo">Single player</option><option value="chase">Chase</option><option value="race">Points race</option></select></label>
 <label id="who">Chaser <select id="chaser"><option value="1">Blue</option><option value="0">Yellow</option></select></label>
 <label>Points to win <input id="goal" type="number" min="1" max="50" value="5"></label>
-<button id="go">Start</button></div>
+<br><label>Yellow name <input class="name" id="n0" maxlength="12" placeholder="Yellow"></label>
+<label id="l1">Blue name <input class="name" id="n1" maxlength="12" placeholder="Blue"></label><br>
+<button id="go">Start</button><button id="fs" hidden>Full screen</button></div>
 <p><strong id="hud" aria-live="polite"></strong></p>
-<canvas id="c" width="600" height="440"></canvas>
-<div class="pads"><div>Yellow<br><button data-k="KeyA" aria-label="Yellow left">◀</button><button data-k="KeyW" aria-label="Yellow up">▲</button><button data-k="KeyS" aria-label="Yellow down">▼</button><button data-k="KeyD" aria-label="Yellow right">▶</button></div><div>Blue<br><button data-k="ArrowLeft" aria-label="Blue left">◀</button><button data-k="ArrowUp" aria-label="Blue up">▲</button><button data-k="ArrowDown" aria-label="Blue down">▼</button><button data-k="ArrowRight" aria-label="Blue right">▶</button></div></div>
+<div id="play"><button id="exit" aria-label="Exit full screen">✕</button><div class="pad" id="pad1"><b>Blue</b><button class="up" data-k="ArrowUp" aria-label="Blue up">▲</button><button class="left" data-k="ArrowLeft" aria-label="Blue left">◀</button><button class="right" data-k="ArrowRight" aria-label="Blue right">▶</button><button class="down" data-k="ArrowDown" aria-label="Blue down">▼</button></div><canvas id="c" width="600" height="440"></canvas><div class="pad" id="pad0"><b>Yellow</b><button class="up" data-k="KeyW" aria-label="Yellow up">▲</button><button class="left" data-k="KeyA" aria-label="Yellow left">◀</button><button class="right" data-k="KeyD" aria-label="Yellow right">▶</button><button class="down" data-k="KeyS" aria-label="Yellow down">▼</button></div></div>
+</section>
+<section id="history" hidden>
+<h2>Win history</h2>
+<ol id="list" reversed></ol>
+<button id="clear">Clear history</button>
 </section>
 <section id="about" hidden>
 <h2>Developer</h2>
-<p>Made by: Vijaykanth Reddy</p>
+<p>Made by Vijaykanth Reddy</p>
 <p><a href="https://www.instagram.com/vijaykanth1103300/" target="_blank" rel="noopener">Instagram</a><a href="https://www.linkedin.com/in/vijaykanth-reddy" target="_blank" rel="noopener">LinkedIn</a></p>
 </section>
 </main>
@@ -59,7 +87,12 @@ const c=document.getElementById('c'),x=c.getContext('2d'),hud=document.getElemen
 const blocks=[];
 for(let i=0;i<3;i++)for(let j=0;j<2;j++)blocks.push([60+i*180,60+j*190,120,130]);
 const keys={},el=id=>document.getElementById(id);
-const names=['Yellow','Blue'],colors=['#ffc533','#3b82f6'];
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let history_=load('cardash-history',[]);
+load('cardash-names',[]).forEach((v,i)=>el('n'+i).value=v);
+const name=i=>mode==='solo'&&i===1?'Computer':el('n'+i).value.trim()||['Yellow','Blue'][i];
+const colors=['#ffc533','#3b82f6'];
 const controls=[['KeyA','KeyD','KeyW','KeyS'],['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']];
 let cars,cash,mode,chaser,goal,state='ready',message='Press Start',last=0;
 const hit=(px,py)=>px<12||py<12||px>588||py>428||blocks.some(([a,b,w,h])=>px>a-11&&px<a+w+11&&py>b-11&&py<b+h+11);
@@ -67,13 +100,33 @@ function drop(){let px,py;do{px=Math.random()*600;py=Math.random()*440}while(hit
 function reset(){
   mode=el('mode').value;chaser=+el('chaser').value;
   goal=Math.min(50,Math.max(1,Math.floor(+el('goal').value)||5));el('goal').value=goal;
+  if(mode==='solo')chaser=1;
+  el('pad1').hidden=el('l1').hidden=mode==='solo';
   cars=[{x:30,y:30,a:0,score:0},{x:570,y:410,a:Math.PI,score:0}];
   el('who').hidden=mode!=='chase';drop();score();
 }
 function score(){
   hud.textContent=mode==='race'
-    ?`Yellow ${cars[0].score} / ${goal}, Blue ${cars[1].score} / ${goal}`
-    :`${names[1-chaser]} collects: ${cars[1-chaser].score} / ${goal}. ${names[chaser]} chases.`;
+    ?`${name(0)} ${cars[0].score} / ${goal}, ${name(1)} ${cars[1].score} / ${goal}`
+    :`${name(1-chaser)} collects: ${cars[1-chaser].score} / ${goal}. ${name(chaser)} chases.`;
+}
+function showHistory(){
+  el('list').replaceChildren(...history_.map(t=>{const li=document.createElement('li');li.textContent=t;return li}));
+  if(!history_.length)el('list').textContent='No wins yet. Play a round.';
+}
+// The computer car follows the shortest road route to the player
+function chase(o,p,s){
+  const G=20,sx=Math.floor(o.x/G),sy=Math.floor(o.y/G),tx=Math.floor(p.x/G),ty=Math.floor(p.y/G);
+  const seen=new Set([tx+','+ty]),q=[[tx,ty]];
+  while((tx!==sx||ty!==sy)&&q.length){
+    const [a,b]=q.shift();
+    for(const [u,v] of [[a+1,b],[a-1,b],[a,b+1],[a,b-1]]){
+      if(u===sx&&v===sy)return move(o,a*G+10-o.x,b*G+10-o.y,s);
+      const k=u+','+v;
+      if(!seen.has(k)&&!hit(u*G+10,v*G+10)){seen.add(k);q.push([u,v])}
+    }
+  }
+  move(o,p.x-o.x,p.y-o.y,s);
 }
 let audio,soundOn=true;
 function beep(...notes){
@@ -87,7 +140,10 @@ function beep(...notes){
     });
   }catch(e){}
 }
-function end(w){beep(523,659,784,1047);state='over';message=names[w]+' wins!';go.textContent='Play again'}
+function end(w){beep(523,659,784,1047);state='over';message=name(w)+' wins!';
+  const kind={solo:'Single player',chase:'Chase',race:'Points race'}[mode];
+  history_.unshift(`${name(w)} beat ${name(1-w)} (${kind}, ${new Date().toLocaleString()})`);
+  history_=history_.slice(0,50);save('cardash-history',history_);showHistory();go.textContent='Play again'}
 function move(o,dx,dy,s){
   if(dx||dy)o.a=Math.atan2(dy,dx);
   const l=Math.hypot(dx,dy)||1,nx=o.x+dx/l*s,ny=o.y+dy/l*s;
@@ -118,30 +174,54 @@ function loop(t){
   const d=Math.min((t-last)/16.7,3)||1;last=t;
   if(state==='play'){
     cars.forEach((o,i)=>{
+      if(mode==='solo'){
+        if(i===1)return chase(o,cars[0],Math.min(1.5+cars[0].score*.1,2.5)*d);
+        const on=(a,b)=>keys[a]||keys[b]?1:0;
+        return move(o,on('KeyD','ArrowRight')-on('KeyA','ArrowLeft'),on('KeyS','ArrowDown')-on('KeyW','ArrowUp'),2.7*d);
+      }
       const [l,r,u,n]=controls[i].map(k=>keys[k]?1:0);
       // the chaser is a little faster
       move(o,r-l,n-u,(mode==='chase'&&i===chaser?3:2.7)*d);
     });
-    if(mode==='chase'&&Math.hypot(cars[0].x-cars[1].x,cars[0].y-cars[1].y)<18)end(chaser);
+    if(mode!=='race'&&Math.hypot(cars[0].x-cars[1].x,cars[0].y-cars[1].y)<18)end(chaser);
     else{
       const near=cars.map((o,i)=>({o,i,d:Math.hypot(o.x-cash.x,o.y-cash.y)}))
-        .filter(p=>p.d<18&&!(mode==='chase'&&p.i===chaser)).sort((p,q)=>p.d-q.d)[0];
+        .filter(p=>p.d<18&&!(mode!=='race'&&p.i===chaser)).sort((p,q)=>p.d-q.d)[0];
       if(near){near.o.score++;score();if(near.o.score>=goal)end(near.i);else{beep(880,1320);drop()}}
     }
   }
+  el('fs').hidden=state!=='play';
   draw();requestAnimationFrame(loop);
 }
-function start(){reset();state='play';go.textContent='Restart';document.activeElement.blur();beep(440,660)}
+function start(){reset();state='play';go.textContent='Restart';document.activeElement.blur();el('play').scrollIntoView({block:'center'});beep(440,660)}
 go.onclick=start;
 el('sound').onclick=e=>{soundOn=!soundOn;e.target.textContent=soundOn?'Sound on':'Sound off';e.target.setAttribute('aria-pressed',soundOn);e.target.blur();beep(660)};
 function view(){
-  const rules=location.hash==='#rules',about=location.hash==='#about';
-  el('rules').hidden=!rules;el('about').hidden=!about;el('game').hidden=rules||about;
-  if((rules||about)&&state!=='ready'){state='ready';message='Press Start';go.textContent='Start';reset()}
+  const page=['rules','history','about'].find(p=>location.hash==='#'+p)||'game';
+  ['game','rules','history','about'].forEach(p=>el(p).hidden=p!==page);
+  if(page!=='game'&&state!=='ready'){state='ready';message='Press Start';go.textContent='Start';reset()}
 }
+let armed=false;
+el('clear').onclick=e=>{
+  if(armed){history_=[];save('cardash-history',history_);showHistory()}
+  armed=!armed;e.target.textContent=armed?'Tap again to clear':'Clear history';
+};
+showHistory();
+function full(on){
+  el('play').classList.toggle('full',on);
+  document.documentElement.classList.toggle('noscroll',on);
+  try{
+    const p=on?document.documentElement.requestFullscreen?.():document.fullscreenElement&&document.exitFullscreen();
+    p?.catch(()=>{});
+  }catch(e){}
+}
+el('fs').onclick=e=>{e.target.blur();full(true)};
+el('exit').onclick=()=>full(false);
+addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)full(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape')full(false)});
 addEventListener('hashchange',view);view();
-['mode','chaser','goal'].forEach(id=>el(id).onchange=()=>{state='ready';message='Press Start';go.textContent='Start';reset()});
-addEventListener('keydown',e=>{if(state==='play'&&controls.flat().includes(e.code))e.preventDefault();keys[e.code]=true});
+['mode','chaser','goal','n0','n1'].forEach(id=>el(id).onchange=()=>{save('cardash-names',[el('n0').value,el('n1').value]);state='ready';message='Press Start';go.textContent='Start';reset()});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(state==='play'&&controls.flat().includes(e.code))e.preventDefault();keys[e.code]=true});
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 document.querySelectorAll('[data-k]').forEach(b=>{
